@@ -11,12 +11,14 @@
 #ifndef MENU_H
 #define MENU_H
 
+#include "Progress.h"
 #include "Scene.h"
 
 class Menu : public Scene
 {
 private:
     Texture2D mOrbTexture;
+    Progress *mProgress = nullptr;
     float     mTime = 0.0f;
 
 public:
@@ -29,7 +31,7 @@ public:
                            BLINK_RATE    = 1.5f;
 
     Menu();
-    Menu(Vector2 origin, const char *bgHexCode);
+    Menu(Vector2 origin, const char *bgHexCode, Progress *progress);
     ~Menu();
 
     void initialise() override;

@@ -13,7 +13,7 @@
 
 #include "Scene.h"
 
-// The "Valley Cleared" and "Game Over" screens. Both wait for ENTER and go
+// The "To Be Continued" and "Game Over" screens. Both wait for ENTER and go
 // back to the menu.
 class EndScreen : public Scene
 {

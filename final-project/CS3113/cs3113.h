@@ -26,7 +26,8 @@ constexpr int SCREEN_WIDTH  = 1280,
 
 enum AppStatus   { TERMINATED, RUNNING };
 enum TextureType { SINGLE, ATLAS       };
-enum SceneID     { NO_SCENE = -1, MENU, VALLEY, VALLEY_CLEARED, GAME_OVER };
+enum SceneID     { NO_SCENE = -1, MENU, INTRO, VALLEY, WASTELAND_INTRO, WASTELAND,
+                   WASTELAND_OUTRO, PLAYTEST_END, GAME_OVER };
 
 Color     ColorFromHex(const char *hex);
 void      Normalise(Vector2 *vector);

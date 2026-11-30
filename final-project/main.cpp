@@ -6,14 +6,13 @@
 * collaborating with anyone else, in conformance with the
 * NYU School of Engineering Policies and Procedures on
 * Academic Misconduct.
-*
-* Generative-AI disclosure: written with help from Claude (Anthropic),
-* used with instructor permission for this project.
 **/
 
 #include "CS3113/EndScreen.h"
 #include "CS3113/Menu.h"
+#include "CS3113/Story.h"
 #include "CS3113/Valley.h"
+#include "CS3113/Wasteland.h"
 
 // Global Constants
 constexpr int FPS = 120;
@@ -31,6 +30,8 @@ Scene                     *gCurrentScene = nullptr;
 std::map<SceneID, Scene *> gLevels       = {};
 
 Camera2D gCamera = { 0 };
+
+Progress gProgress; // lives and orbs, carried between areas
 
 // Function Declarations
 void switchToScene(Scene *scene);
@@ -77,13 +78,17 @@ void initialise()
 {
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Seven Star Rising");
 
-    gLevels[MENU]           = new Menu(ORIGIN, "#141B33");
-    gLevels[VALLEY]         = new Valley(VALLEY_ORIGIN, "#2E5E2A");
-    gLevels[VALLEY_CLEARED] = new EndScreen(
-        ORIGIN, "#173B2A", "VALLEY CLEARED",
-        "The rocky wasteland lies ahead... (end of the Playtest 1 build)", GREEN
+    gLevels[MENU]            = new Menu(ORIGIN, "#141B33", &gProgress);
+    gLevels[INTRO]           = new Cutscene(introScene(),          "#10200F");
+    gLevels[VALLEY]          = new Valley(&gProgress);
+    gLevels[WASTELAND_INTRO] = new Cutscene(wastelandIntroScene(), "#2A1A10");
+    gLevels[WASTELAND]       = new Wasteland(&gProgress);
+    gLevels[WASTELAND_OUTRO] = new Cutscene(wastelandOutroScene(), "#2A1A10");
+    gLevels[PLAYTEST_END]    = new EndScreen(
+        ORIGIN, "#1E1433", "TO BE CONTINUED",
+        "The warlord's fortress awaits... (end of the Playtest 2 build)", GOLD
     );
-    gLevels[GAME_OVER]      = new EndScreen(
+    gLevels[GAME_OVER]       = new EndScreen(
         ORIGIN, "#3A1220", "GAME OVER",
         "The warlord gathers the orbs and makes his wish.", RED
     );

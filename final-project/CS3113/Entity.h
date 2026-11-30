@@ -16,8 +16,8 @@
 enum Direction    { DOWN, UP, LEFT, RIGHT       }; // same order as the sprite sheet columns
 enum EntityStatus { ACTIVE, INACTIVE            };
 enum EntityType   { PLAYER, NPC, BLAST, ORB     };
-enum AIType       { WANDERER, FOLLOWER          };
-enum AIState      { WALKING, IDLE, FOLLOWING    };
+enum AIType       { WANDERER, FOLLOWER, SHOOTER            };
+enum AIState      { WALKING, IDLE, FOLLOWING, ATTACKING };
 
 class Entity
 {
@@ -66,6 +66,8 @@ private:
     bool  mHasLifeTimer    = false;
     float mBobHeight       = 0.0f; // hovering characters float up and down
     float mBobTimer        = 0.0f;
+    float mShotTimer       = 0.0f; // gunners fire when this runs out
+    Color mTint            = WHITE;
 
     Vector2 mPatrolStart = { 0.0f, 0.0f }; // soldiers walk between these two points
     Vector2 mPatrolEnd   = { 0.0f, 0.0f };
@@ -87,6 +89,8 @@ private:
     void AIActivate(Entity *target);
     void AIWander(Entity *target);
     void AIFollow(Entity *target);
+    void AIShoot(Entity *target);
+    void faceTowards(Vector2 point);
 
 public:
     static constexpr int   DEFAULT_SIZE          = 48;
@@ -101,6 +105,9 @@ public:
     static constexpr float KNOCKBACK_FADE        = 0.85f; // kept each step
     static constexpr float BLINK_PERIOD          = 0.1f;
     static constexpr float BOB_SPEED             = 5.0f;
+    static constexpr float GUNNER_SIGHT_RANGE    = 340.0f;
+    static constexpr float GUNNER_FIRST_SHOT     = 0.6f; // seconds after spotting you
+    static constexpr float GUNNER_FIRE_INTERVAL  = 1.6f;
 
     Entity();
     Entity(
@@ -144,6 +151,12 @@ public:
     void showPose(int frame, float seconds)  { mPoseFrame = frame; mPoseTimer = seconds; }
     void startInvincibility(float seconds)   { mInvincibleTimer = seconds; }
     void flashRed(float seconds)             { mHurtTimer = seconds;       }
+    void resetShotTimer()                    { mShotTimer = GUNNER_FIRE_INTERVAL; }
+    bool isReadyToShoot() const
+    {
+        return mEntityStatus == ACTIVE && mAIType == SHOOTER &&
+               mAIState == ATTACKING && mShotTimer <= 0.0f;
+    }
 
     Vector2     getPosition()           const { return mPosition;           }
     Vector2     getMovement()           const { return mMovement;           }
@@ -178,6 +191,8 @@ public:
         { mHealth = newHealth;                 }
     void setBobHeight(float newHeight)
         { mBobHeight = newHeight;              }
+    void setTint(Color newTint)
+        { mTint = newTint;                     }
     void setLifeTimer(float seconds)
         { mLifeTimer = seconds; mHasLifeTimer = true; }
     void setDirection(Direction newDirection)

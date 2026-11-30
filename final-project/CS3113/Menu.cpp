@@ -11,7 +11,8 @@
 #include "Menu.h"
 
 Menu::Menu()                                      : Scene{ {},     nullptr   } {}
-Menu::Menu(Vector2 origin, const char *bgHexCode) : Scene{ origin, bgHexCode } {}
+Menu::Menu(Vector2 origin, const char *bgHexCode, Progress *progress)
+    : Scene{ origin, bgHexCode }, mProgress{ progress } {}
 
 Menu::~Menu() { shutdown(); }
 
@@ -27,7 +28,11 @@ void Menu::initialise()
 
 void Menu::processInput()
 {
-    if (IsKeyPressed(KEY_ENTER)) mGameState.nextSceneID = VALLEY;
+    if (!IsKeyPressed(KEY_ENTER)) return;
+
+    // A new run: full lives, no orbs.
+    mProgress->reset();
+    mGameState.nextSceneID = INTRO;
 }
 
 void Menu::update(float deltaTime)
@@ -70,8 +75,9 @@ void Menu::renderUI()
     DrawText("WASD / Arrow keys  -  move",                                    252, 360, 20, LIGHTGRAY);
     DrawText("J or Space  -  fire a ki blast (costs ki)",                     252, 394, 20, LIGHTGRAY);
     DrawText("Hold K  -  charge ki (you can't move, and hits hurt twice as much)", 252, 428, 20, LIGHTGRAY);
-    DrawText("Goal: find the valley's 3 star orbs to open the stone gate",    252, 462, 20, LIGHTGRAY);
-    DrawText("You have 3 lives of 5 hearts each.    Q  -  quit",              252, 496, 20, LIGHTGRAY);
+    DrawText("Goal: find each area's star orbs to open its gate (valley 3, wasteland 2)", 252, 462, 20, LIGHTGRAY);
+    DrawText("Watch out for gunners in the wasteland - keep moving and use cover",          252, 496, 20, LIGHTGRAY);
+    DrawText("3 lives of 5 hearts each.    ENTER: next line in story scenes    Q: quit",   252, 530, 20, LIGHTGRAY);
 
     // Blinking prompt
     if (fmodf(mTime * BLINK_RATE, 1.0f) < 0.65f)

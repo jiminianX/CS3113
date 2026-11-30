@@ -289,6 +289,44 @@ void Entity::AIFollow(Entity *target)
     }
 }
 
+// Turns to face a point along whichever axis is further away.
+void Entity::faceTowards(Vector2 point)
+{
+    Vector2 offset = Vector2Subtract(point, mPosition);
+
+    if (fabsf(offset.x) > fabsf(offset.y)) mDirection = offset.x < 0.0f ? LEFT : RIGHT;
+    else                                   mDirection = offset.y < 0.0f ? UP   : DOWN;
+}
+
+// Gunners: hold their ground, turn to face the player and fire on a timer.
+// The scene does the firing when isReadyToShoot() is true.
+void Entity::AIShoot(Entity *target)
+{
+    float distance = Vector2Distance(mPosition, target->getPosition());
+    resetMovement();
+
+    switch (mAIState)
+    {
+    case ATTACKING:
+        if (distance > GIVE_UP_RANGE)
+        {
+            mAIState = IDLE;
+            break;
+        }
+
+        faceTowards(target->getPosition());
+        break;
+
+    default: // IDLE (standing guard)
+        if (distance < GUNNER_SIGHT_RANGE)
+        {
+            mAIState   = ATTACKING;
+            mShotTimer = GUNNER_FIRST_SHOT;
+        }
+        break;
+    }
+}
+
 void Entity::AIActivate(Entity *target)
 {
     if (target == nullptr) return;
@@ -301,6 +339,10 @@ void Entity::AIActivate(Entity *target)
 
     case FOLLOWER:
         AIFollow(target);
+        break;
+
+    case SHOOTER:
+        AIShoot(target);
         break;
 
     default:
@@ -319,6 +361,7 @@ void Entity::update(float deltaTime, Entity *player, Map *map)
     if (mInvincibleTimer > 0.0f) mInvincibleTimer -= deltaTime;
     if (mHurtTimer       > 0.0f) mHurtTimer       -= deltaTime;
     if (mPoseTimer       > 0.0f) mPoseTimer       -= deltaTime;
+    if (mShotTimer       > 0.0f) mShotTimer       -= deltaTime;
     mBobTimer += deltaTime;
 
     if (mHasLifeTimer)
@@ -412,7 +455,7 @@ void Entity::render()
         static_cast<float>(mScale.y) / 2.0f
     };
 
-    Color tint = mHurtTimer > 0.0f ? RED : WHITE;
+    Color tint = mHurtTimer > 0.0f ? RED : mTint;
 
     DrawTexturePro(
         mTexture, textureArea, destinationArea, originOffset, mAngle, tint
