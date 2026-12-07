@@ -1,7 +1,7 @@
 /**
 * Author: Joseph Jiminian
-* Assignment: Seven Star Rising (CS3113 final project)
-* Date due: 12/2026
+* Assignment: CS3113 final project
+* Date due: 12/7/2026
 * I pledge that I have completed this assignment without
 * collaborating with anyone else, in conformance with the
 * NYU School of Engineering Policies and Procedures on
@@ -26,7 +26,12 @@ struct StageActor
     const char *name;     // matches DialogueLine::speaker
     const char *texture;  // a 4x7 character sheet
     Vector2     position; // screen position of the sprite's centre
-    Direction   facing;
+    Direction   facing;   // also the frame index: row 0 holds one frame per direction
+
+    // Most sheets are the pack's 4 columns x 7 rows; the boss is 12 x 1.
+    int   columns = 4;
+    int   rows    = 7;
+    float size    = 0.0f; // height on screen; 0 = the usual ACTOR_SIZE
 };
 
 struct CutsceneConfig
@@ -50,7 +55,6 @@ private:
 
     Texture2D                        mBackdrop  = {};
     Texture2D                        mDialogBox = {};
-    Font                             mFont      = {};
     std::vector<Texture2D>           mActorTextures;
     std::map<std::string, Texture2D> mPortraits;
 
@@ -63,18 +67,15 @@ private:
     void startLine(size_t index);
     bool isLineFinished() const { return (int) mCharsShown >= mLineLength; }
     std::vector<std::string> wrapText(const std::string &text) const;
-    float measureRow(const std::string &row) const;
-    void  drawRow(const std::string &row, Vector2 position, Color colour) const;
     void renderStage();
     void renderDialogueBox();
 
 public:
+    static constexpr int   FONT_SIZE        = 30;    // raylib's font is crisp at multiples of 10
+
     static constexpr float BOX_SCALE        = 4.0f,  // the pack's dialog box is 300x58
                            BOX_X            = 40.0f,
                            BOX_Y            = 468.0f,
-                           FONT_SIZE        = 32.0f, // the pack font is crisp at multiples of 8
-                           LETTER_SPACING   = 2.0f,
-                           WORD_GAP         = 12.0f, // the font's own space is ~1 px wide
                            LINE_HEIGHT      = 38.0f,
                            TEXT_WIDTH       = 944.0f,
                            CHARS_PER_SECOND = 40.0f,

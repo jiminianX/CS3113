@@ -1,7 +1,7 @@
 /**
 * Author: Joseph Jiminian
-* Assignment: Seven Star Rising (CS3113 final project)
-* Date due: 12/2026
+* Assignment: CS3113 final project
+* Date due: 12/7/2026
 * I pledge that I have completed this assignment without
 * collaborating with anyone else, in conformance with the
 * NYU School of Engineering Policies and Procedures on
@@ -9,6 +9,7 @@
 **/
 
 #include "Area.h"
+#include "Audio.h"
 
 // Ninja Adventure character sheets: 4 columns (down, up, left, right),
 // walking frames run down the first 4 rows.
@@ -19,7 +20,8 @@ static const std::map<Direction, std::vector<int>> CHARACTER_ATLAS = {
     { RIGHT, { 3, 7, 11, 15 } },
 };
 
-static const std::map<Direction, std::vector<int>> BLAST_ATLAS = {
+// Ki blasts and fireballs: 4 frames in a row, the same whichever way they fly.
+static const std::map<Direction, std::vector<int>> PROJECTILE_ATLAS = {
     { DOWN,  { 0, 1, 2, 3 } },
     { UP,    { 0, 1, 2, 3 } },
     { LEFT,  { 0, 1, 2, 3 } },
@@ -31,6 +33,7 @@ static const char *SOLDIER_TEXTURES[] = {
     "assets/sprites/soldier_gladiator.png"
 };
 
+
 Area::Area(AreaConfig config, Progress *progress, const char *bgHexCode)
     : Scene{ { config.width  * AREA_TILE_SIZE / 2.0f,
                config.height * AREA_TILE_SIZE / 2.0f }, bgHexCode },
@@ -38,6 +41,10 @@ Area::Area(AreaConfig config, Progress *progress, const char *bgHexCode)
 {}
 
 Area::~Area() { shutdown(); }
+
+/*
+    ----------- SETUP -----------
+*/
 
 // Centre of a { column, row } tile in world coordinates.
 Vector2 Area::tilePosition(Vector2 tile) const
@@ -48,10 +55,10 @@ Vector2 Area::tilePosition(Vector2 tile) const
     };
 }
 
-Entity *Area::makeCharacter(Vector2 tile, const char *texture, int speed, int health,
+Entity *Area::makeCharacter(Vector2 position, const char *texture, int speed, int health,
                             AIType aiType, AIState aiState) const
 {
-    Entity *character = new Entity(tilePosition(tile), { 48.0f, 48.0f }, texture,
+    Entity *character = new Entity(position, { 48.0f, 48.0f }, texture,
                                    ATLAS, { 7, 4 }, CHARACTER_ATLAS, NPC);
     character->setSpeed(speed);
     character->setHealth(health);
@@ -61,11 +68,18 @@ Entity *Area::makeCharacter(Vector2 tile, const char *texture, int speed, int he
     return character;
 }
 
-Entity *Area::makeProjectile(int speed, Color tint) const
+Entity *Area::makeScout(Vector2 position, AIState aiState) const
 {
-    Entity *projectile = new Entity({ 0.0f, 0.0f }, { 32.0f, 32.0f },
-                                    "assets/sprites/ki_blast.png",
-                                    ATLAS, { 1, 4 }, BLAST_ATLAS, BLAST);
+    Entity *scout = makeCharacter(position, "assets/sprites/scout_mage.png",
+                                  SCOUT_SPEED, SCOUT_HEALTH, FOLLOWER, aiState);
+    scout->setBobHeight(5.0f);
+    return scout;
+}
+
+Entity *Area::makeProjectile(const char *texture, int speed, Color tint) const
+{
+    Entity *projectile = new Entity({ 0.0f, 0.0f }, { 32.0f, 32.0f }, texture,
+                                    ATLAS, { 1, 4 }, PROJECTILE_ATLAS, BLAST);
     projectile->setColliderDimensions({ 16.0f, 16.0f });
     projectile->setSpeed(speed);
     projectile->setFrameSpeed(12);
@@ -80,7 +94,7 @@ void Area::spawnEnemies()
     for (size_t i = 0; i < mConfig.soldiers.size(); i++)
     {
         const SoldierSpawn &spawn = mConfig.soldiers[i];
-        Entity *soldier = makeCharacter(spawn.tile, SOLDIER_TEXTURES[i % 2],
+        Entity *soldier = makeCharacter(tilePosition(spawn.tile), SOLDIER_TEXTURES[i % 2],
                                         SOLDIER_SPEED, SOLDIER_HEALTH, WANDERER, WALKING);
 
         Vector2 position = soldier->getPosition();
@@ -92,31 +106,32 @@ void Area::spawnEnemies()
 
     /* ----------- SCOUTS (hover, then fly at you) ----------- */
     for (Vector2 tile : mConfig.scouts)
-    {
-        Entity *scout = makeCharacter(tile, "assets/sprites/scout_mage.png",
-                                      SCOUT_SPEED, SCOUT_HEALTH, FOLLOWER, IDLE);
-        scout->setBobHeight(5.0f);
-        mEnemies.push_back(scout);
-    }
+        mEnemies.push_back(makeScout(tilePosition(tile), IDLE));
 
     /* ----------- GUNNERS (stand guard, then shoot) ----------- */
     for (Vector2 tile : mConfig.gunners)
-        mEnemies.push_back(makeCharacter(tile, "assets/sprites/gunner.png",
+        mEnemies.push_back(makeCharacter(tilePosition(tile), "assets/sprites/gunner.png",
                                          0, GUNNER_HEALTH, SHOOTER, IDLE));
 }
 
 void Area::initialise()
 {
     mGameState.nextSceneID = NO_SCENE;
+    mGameState.cameraShake = 0.0f;
 
     int tileCount = mConfig.width * mConfig.height;
-    mGroundData.assign(mConfig.groundData, mConfig.groundData + tileCount);
-    mSolidData.assign(mConfig.solidData,   mConfig.solidData  + tileCount);
+    mGroundData.clear();
+    mSolidData.clear();
+    for (int i = 0; i < tileCount; i++)
+    {
+        mGroundData.push_back(mConfig.groundData[i]);
+        mSolidData.push_back(mConfig.solidData[i]);
+    }
 
     /* ----------- MAP (two layers of the same tileset) ----------- */
     mGroundMap = new Map(
         mConfig.width, mConfig.height,        // map grid cols & rows
-        mGroundData.data(),                   // grid data
+        &mGroundData[0],                      // grid data
         mConfig.tilesetPath,                  // texture filepath
         AREA_TILE_SIZE,                       // tile size
         mConfig.tilesetColumns, 1,            // texture cols & rows
@@ -125,7 +140,7 @@ void Area::initialise()
 
     mGameState.map = new Map(
         mConfig.width, mConfig.height,
-        mSolidData.data(),
+        &mSolidData[0],
         mConfig.tilesetPath,
         AREA_TILE_SIZE,
         mConfig.tilesetColumns, 1,
@@ -146,6 +161,7 @@ void Area::initialise()
     mGameState.hero->setColliderDimensions({ 26.0f, 26.0f });
 
     spawnEnemies();
+    if (mConfig.hasBoss) mBoss = new Boss(tilePosition(mConfig.bossTile));
 
     /* ----------- STAR ORBS ----------- */
     for (Vector2 tile : mConfig.orbs)
@@ -159,10 +175,22 @@ void Area::initialise()
 
     /* ----------- PROJECTILES (fixed sets, reused) ----------- */
     for (int i = 0; i < BLAST_COUNT; i++)
-        mBlasts.push_back(makeProjectile(BLAST_SPEED, WHITE));
+        mBlasts.push_back(makeProjectile("assets/sprites/ki_blast.png", BLAST_SPEED, WHITE));
 
     for (int i = 0; i < ENEMY_SHOT_COUNT; i++)
-        mEnemyShots.push_back(makeProjectile(ENEMY_SHOT_SPEED, { 255, 90, 90, 255 }));
+        mEnemyShots.push_back(makeProjectile("assets/sprites/ki_blast.png", ENEMY_SHOT_SPEED,
+                                             { 255, 90, 90, 255 }));
+
+    if (mBoss)
+        for (int i = 0; i < BOSS_SHOT_COUNT; i++)
+            mBossShots.push_back(makeProjectile("assets/sprites/fireball.png",
+                                                BOSS_SHOT_SPEED, WHITE));
+
+    /* ----------- EFFECTS AND LIGHTING ----------- */
+    mEffects.load();
+
+    if (mConfig.ambientLight < 1.0f)
+        mLighting.load("shaders/lighting.vs", "shaders/lighting.fs");
 
     /* ----------- HUD ----------- */
     mHeartTexture = LoadTexture("assets/sprites/hearts.png");
@@ -175,6 +203,7 @@ void Area::initialise()
     mKi             = MAX_KI;
     mIsCharging     = false;
     mIsGateOpen     = false;
+    mIsPaused       = false;
     mTime           = 0.0f;
     mBlastCooldown  = 0.0f;
     mKiWarningTimer = 0.0f;
@@ -188,13 +217,23 @@ void Area::initialise()
 
 void Area::processInput()
 {
+    if (IsKeyPressed(KEY_P)) mIsPaused = !mIsPaused;
+
     Entity *hero = mGameState.hero;
     hero->resetMovement();
 
+    if (mIsPaused)
+    {
+        mIsCharging = false;
+        return;
+    }
+
     // Charging: stand still and refill ki. Leaves you open to attack.
-    mIsCharging = IsKeyDown(KEY_K);
+    bool wasCharging = mIsCharging;
+    mIsCharging      = IsKeyDown(KEY_K);
     if (mIsCharging)
     {
+        if (!wasCharging) playSound(SFX_CHARGE);
         hero->showPose(CHARGE_POSE_FRAME, 0.1f);
         return;
     }
@@ -211,6 +250,19 @@ void Area::processInput()
     if (IsKeyPressed(KEY_J) || IsKeyPressed(KEY_SPACE)) fireBlast();
 }
 
+// The unit vector for a facing direction.
+static Vector2 directionVector(Direction facing)
+{
+    switch (facing)
+    {
+    case UP:    return {  0.0f, -1.0f };
+    case DOWN:  return {  0.0f,  1.0f };
+    case LEFT:  return { -1.0f,  0.0f };
+    case RIGHT: return {  1.0f,  0.0f };
+    }
+    return { 0.0f, 1.0f };
+}
+
 void Area::fireBlast()
 {
     if (mBlastCooldown > 0.0f) return;
@@ -218,36 +270,39 @@ void Area::fireBlast()
     if (mKi < BLAST_KI_COST)
     {
         mKiWarningTimer = KI_WARNING_TIME;
+        playSound(SFX_NO_KI);
         return;
     }
 
     Entity   *hero   = mGameState.hero;
     Direction facing = hero->getDirection();
 
-    for (Entity *blast : mBlasts)
+    Vector2 direction = directionVector(facing);
+    Vector2 spawnAt = Vector2Add(hero->getPosition(), Vector2Scale(direction, BLAST_SPAWN_OFFSET));
+    if (!fireShot(mBlasts, spawnAt, direction, BLAST_LIFETIME)) return;
+
+    mKi            -= BLAST_KI_COST;
+    mBlastCooldown  = BLAST_COOLDOWN;
+    hero->showPose(PUNCH_FIRST_FRAME + facing, PUNCH_POSE_TIME);
+    playSound(SFX_BLAST);
+}
+
+// Sends the first free projectile in `pool` flying. False if all are in use.
+bool Area::fireShot(std::vector<Entity *> &pool, Vector2 from, Vector2 direction,
+                    float lifetime)
+{
+    for (Entity *shot : pool)
     {
-        if (blast->isActive()) continue;
+        if (shot->isActive()) continue;
 
-        blast->resetMovement();
-
-        switch (facing)
-        {
-        case UP:    blast->moveUp();    break;
-        case DOWN:  blast->moveDown();  break;
-        case LEFT:  blast->moveLeft();  break;
-        case RIGHT: blast->moveRight(); break;
-        }
-
-        blast->setPosition(Vector2Add(hero->getPosition(),
-                                      Vector2Scale(blast->getMovement(), BLAST_SPAWN_OFFSET)));
-        blast->setLifeTimer(BLAST_LIFETIME);
-        blast->activate();
-
-        mKi            -= BLAST_KI_COST;
-        mBlastCooldown  = BLAST_COOLDOWN;
-        hero->showPose(PUNCH_FIRST_FRAME + facing, PUNCH_POSE_TIME);
-        return;
+        shot->setMovement(direction);
+        shot->setPosition(from);
+        shot->setLifeTimer(lifetime);
+        shot->activate();
+        return true;
     }
+
+    return false;
 }
 
 // Every gunner whose timer has run out fires one shot straight at the hero.
@@ -259,20 +314,14 @@ void Area::fireEnemyShots()
     {
         if (!gunner->isReadyToShoot()) continue;
 
-        for (Entity *shot : mEnemyShots)
+        Vector2 aim = Vector2Subtract(heroPosition, gunner->getPosition());
+        Normalise(&aim);
+
+        Vector2 spawnAt = Vector2Add(gunner->getPosition(), Vector2Scale(aim, BLAST_SPAWN_OFFSET));
+        if (fireShot(mEnemyShots, spawnAt, aim, ENEMY_SHOT_LIFETIME))
         {
-            if (shot->isActive()) continue;
-
-            Vector2 aim = Vector2Subtract(heroPosition, gunner->getPosition());
-            Normalise(&aim);
-
-            shot->setMovement(aim);
-            shot->setPosition(Vector2Add(gunner->getPosition(),
-                                         Vector2Scale(aim, BLAST_SPAWN_OFFSET)));
-            shot->setLifeTimer(ENEMY_SHOT_LIFETIME);
-            shot->activate();
             gunner->showPose(PUNCH_FIRST_FRAME + gunner->getDirection(), PUNCH_POSE_TIME);
-            break;
+            playSound(SFX_ENEMY_SHOT);
         }
 
         gunner->resetShotTimer();
@@ -285,10 +334,15 @@ void Area::fireEnemyShots()
 
 void Area::update(float deltaTime)
 {
+    if (mIsPaused) return;
+
     mTime           += deltaTime;
     mBlastCooldown  -= deltaTime;
     mKiWarningTimer -= deltaTime;
     mBannerTimer    -= deltaTime;
+
+    mGameState.cameraShake -= deltaTime;
+    if (mGameState.cameraShake < 0.0f) mGameState.cameraShake = 0.0f;
 
     if (mIsCharging)
     {
@@ -308,13 +362,17 @@ void Area::update(float deltaTime)
 
     for (Entity *orb : mOrbs) orb->update(deltaTime, nullptr, nullptr);
 
+    updateBoss(deltaTime);
     fireEnemyShots();
     updateProjectiles(mBlasts,     deltaTime);
     updateProjectiles(mEnemyShots, deltaTime);
+    updateProjectiles(mBossShots,  deltaTime);
 
     hitEnemiesWithBlasts();
-    hitHeroWithShots();
+    hitHeroWithShots(mEnemyShots);
+    hitHeroWithShots(mBossShots);
     checkEnemyContact();
+    mEffects.update(deltaTime);
     if (mGameState.nextSceneID != NO_SCENE) return;
 
     collectOrbs();
@@ -340,6 +398,15 @@ void Area::hitEnemiesWithBlasts()
     {
         if (!blast->isActive()) continue;
 
+        if (mBoss && blast->isColliding(mBoss->getBody()))
+        {
+            blast->deactivate();
+            mBoss->takeHit();
+            playSound(SFX_ENEMY_HIT);
+            if (mBoss->isDefeated()) defeatBoss();
+            continue;
+        }
+
         for (Entity *enemy : mEnemies)
         {
             if (!blast->isColliding(enemy)) continue;
@@ -351,17 +418,24 @@ void Area::hitEnemiesWithBlasts()
             if (enemy->getAIType() != SHOOTER)
                 enemy->knockBack(blast->getPosition(), ENEMY_KNOCKBACK);
 
+            if (enemy->isActive()) playSound(SFX_ENEMY_HIT);
+            else
+            {
+                mEffects.spawn(SMOKE_PUFF, enemy->getPosition(), SMOKE_SIZE);
+                playSound(SFX_ENEMY_DOWN);
+            }
+
             blast->deactivate();
             break;
         }
     }
 }
 
-void Area::hitHeroWithShots()
+void Area::hitHeroWithShots(std::vector<Entity *> &shots)
 {
     Entity *hero = mGameState.hero;
 
-    for (Entity *shot : mEnemyShots)
+    for (Entity *shot : shots)
     {
         if (!shot->isActive() || !hero->isColliding(shot)) continue;
 
@@ -376,6 +450,12 @@ void Area::checkEnemyContact()
     Entity *hero = mGameState.hero;
     if (hero->isInvincible()) return;
 
+    if (mBoss && hero->isColliding(mBoss->getBody()))
+    {
+        hurtHero(mBoss->getBody()->getPosition());
+        return;
+    }
+
     for (Entity *enemy : mEnemies)
     {
         if (!hero->isColliding(enemy)) continue;
@@ -388,19 +468,25 @@ void Area::checkEnemyContact()
 // One hit on the hero, from an enemy or a shot at `from`.
 void Area::hurtHero(Vector2 from)
 {
+    if (mGameState.nextSceneID != NO_SCENE) return; // already game over
+
     Entity *hero = mGameState.hero;
 
     // Hits hurt twice as much while charging.
     mHealth -= mIsCharging ? 2 : 1;
+    shakeCamera(HURT_SHAKE_TIME);
 
     if (mHealth <= 0)
     {
         mProgress->lives--;
+        playSound(SFX_KNOCKED_OUT);
+
         if (mProgress->lives <= 0) mGameState.nextSceneID = GAME_OVER;
         else                       respawnHero();
         return;
     }
 
+    playSound(SFX_HERO_HURT);
     hero->knockBack(from, HERO_KNOCKBACK);
     hero->flashRed(HURT_FLASH_TIME);
     hero->startInvincibility(HIT_INVINCIBILITY);
@@ -416,6 +502,7 @@ void Area::respawnHero()
 
     for (Entity *blast : mBlasts)     blast->deactivate();
     for (Entity *shot  : mEnemyShots) shot->deactivate();
+    for (Entity *shot  : mBossShots)  shot->deactivate();
 
     mHealth = MAX_HEALTH;
     mKi     = MAX_KI;
@@ -431,11 +518,14 @@ void Area::collectOrbs()
         orb->deactivate();
         mOrbsHere++;
         mProgress->orbs++;
+        playSound(SFX_ORB);
         showBanner("Star orb found!  " + std::to_string(mProgress->orbs) + " / " +
                    std::to_string(Progress::TOTAL_ORBS));
     }
 
-    if (!mIsGateOpen && mOrbsHere == (int) mOrbs.size()) openGate();
+    // While Vex stands, his room stays shut (his orb only appears when he falls).
+    bool isBossStanding = mBoss != nullptr && !mBoss->isDefeated();
+    if (!mIsGateOpen && !isBossStanding && mOrbsHere == (int) mOrbs.size()) openGate();
 }
 
 // Removing the gate tiles from the solid layer lets the hero walk through.
@@ -445,19 +535,28 @@ void Area::openGate()
         mSolidData[(int) tile.y * mConfig.width + (int) tile.x] = 0;
 
     mIsGateOpen = true;
+    playSound(SFX_GATE);
     showBanner(mConfig.gateBanner);
 }
 
 bool Area::isHeroOnExit() const
 {
-    Vector2 position = mGameState.hero->getPosition();
+    int index = tileIndexAt(mGameState.hero->getPosition());
+
+    for (Vector2 tile : mConfig.exitTiles)
+        if (index == (int) tile.y * mConfig.width + (int) tile.x) return true;
+
+    return false;
+}
+
+// Which tile (row * width + column) a world position is in, or -1 off the map.
+int Area::tileIndexAt(Vector2 position) const
+{
     int column = (int) floor((position.x - mGroundMap->getLeftBoundary()) / AREA_TILE_SIZE);
     int row    = (int) floor((position.y - mGroundMap->getTopBoundary())  / AREA_TILE_SIZE);
 
-    for (Vector2 tile : mConfig.exitTiles)
-        if (column == (int) tile.x && row == (int) tile.y) return true;
-
-    return false;
+    bool isOnMap = column >= 0 && column < mConfig.width && row >= 0 && row < mConfig.height;
+    return isOnMap ? row * mConfig.width + column : -1;
 }
 
 void Area::showBanner(std::string text)
@@ -466,115 +565,9 @@ void Area::showBanner(std::string text)
     mBannerTimer = BANNER_TIME;
 }
 
-/*
-    ----------- RENDER -----------
-*/
-
-void Area::renderAura()
+void Area::shakeCamera(float seconds)
 {
-    Vector2 centre = mGameState.hero->getPosition();
-    float   pulse  = 4.0f * sinf(mTime * 14.0f);
-
-    DrawPoly(centre, 8, 36.0f + pulse,  mTime * 90.0f,  Fade(GOLD,   0.35f));
-    DrawPoly(centre, 8, 26.0f - pulse, -mTime * 120.0f, Fade(YELLOW, 0.35f));
-}
-
-void Area::render()
-{
-    ClearBackground(ColorFromHex(mBGColourHexCode));
-
-    mGroundMap->render();
-    mGameState.map->render();
-
-    // The way out glows once the gate is open.
-    if (mIsGateOpen)
-    {
-        for (Vector2 tile : mConfig.exitTiles)
-        {
-            Vector2 centre = tilePosition(tile);
-            DrawRectangle((int) (centre.x - AREA_TILE_SIZE / 2.0f),
-                          (int) (centre.y - AREA_TILE_SIZE / 2.0f),
-                          (int) AREA_TILE_SIZE, (int) AREA_TILE_SIZE,
-                          Fade(GOLD, 0.25f + 0.15f * sinf(mTime * 4.0f)));
-        }
-    }
-
-    for (Entity *orb   : mOrbs)    orb->render();
-    for (Entity *enemy : mEnemies) enemy->render();
-
-    if (mIsCharging) renderAura();
-    mGameState.hero->render();
-
-    for (Entity *blast : mBlasts)     blast->render();
-    for (Entity *shot  : mEnemyShots) shot->render();
-}
-
-void Area::renderHud()
-{
-    // Hearts (hearts.png: 5 frames, empty -> full) and lives.
-    DrawRectangle(16, 16, 300, 100, Fade(BLACK, 0.6f));
-
-    for (int i = 0; i < MAX_HEALTH; i++)
-    {
-        int frame = i < mHealth ? 4 : 0;
-        DrawTexturePro(mHeartTexture, getUVRectangle(&mHeartTexture, frame, 1, 5),
-                       { 30.0f + i * 34.0f, 26.0f, 32.0f, 32.0f }, { 0.0f, 0.0f }, 0.0f, WHITE);
-    }
-
-    DrawTexturePro(mFaceTexture,
-                   { 0.0f, 0.0f, (float) mFaceTexture.width, (float) mFaceTexture.height },
-                   { 204.0f, 23.0f, 38.0f, 38.0f }, { 0.0f, 0.0f }, 0.0f, WHITE);
-    DrawText(("x" + std::to_string(mProgress->lives)).c_str(), 248, 34, 20, RAYWHITE);
-
-    // Ki bar. The black tick marks the cost of one blast.
-    bool  isWarningOn = mKiWarningTimer > 0.0f && fmodf(mTime * 6.0f, 1.0f) < 0.5f;
-    Color barColour   = mIsCharging ? YELLOW : GOLD;
-
-    DrawText("KI", 30, 76, 20, isWarningOn ? RED : RAYWHITE);
-    DrawRectangle(64, 78, 200, 16, DARKGRAY);
-    DrawRectangle(64, 78, (int) (200 * mKi / MAX_KI), 16, barColour);
-    DrawRectangle(64 + (int) (200 * BLAST_KI_COST / MAX_KI), 78, 2, 16, BLACK);
-    DrawRectangleLines(64, 78, 200, 16, isWarningOn ? RED : LIGHTGRAY);
-    if (mIsCharging) DrawText("CHARGING", 272, 79, 16, YELLOW);
-
-    // Orb counter, area name and how many orbs are left here.
-    DrawRectangle(SCREEN_WIDTH - 236, 16, 220, 96, Fade(BLACK, 0.6f));
-    DrawTexturePro(mOrbIcon,
-                   { 0.0f, 0.0f, (float) mOrbIcon.width, (float) mOrbIcon.height },
-                   { SCREEN_WIDTH - 222.0f, 26.0f, 28.0f, 28.0f }, { 0.0f, 0.0f }, 0.0f, WHITE);
-    DrawText((std::to_string(mProgress->orbs) + " / " +
-              std::to_string(Progress::TOTAL_ORBS)).c_str(),
-             SCREEN_WIDTH - 182, 30, 24, RAYWHITE);
-    DrawText(mConfig.name, SCREEN_WIDTH - 222, 66, 16, LIGHTGRAY);
-
-    int orbsLeft = (int) mOrbs.size() - mOrbsHere;
-    std::string status = orbsLeft > 0 ? std::to_string(orbsLeft) + " orb(s) left here"
-                                      : "Gate open!";
-    DrawText(status.c_str(), SCREEN_WIDTH - 222, 88, 16, orbsLeft > 0 ? GOLD : GREEN);
-}
-
-void Area::renderMessages()
-{
-    if (mBannerTimer > 0.0f)
-    {
-        float alpha = mBannerTimer < 0.5f ? mBannerTimer / 0.5f : 1.0f;
-        DrawRectangle(200, 132, 880, 52, Fade(BLACK, 0.6f * alpha));
-        DrawText(mBanner.c_str(), 220, 144, 28, Fade(GOLD, alpha));
-    }
-
-    if (mTime < HINT_TIME)
-    {
-        float alpha = HINT_TIME - mTime < 2.0f ? (HINT_TIME - mTime) / 2.0f : 1.0f;
-        DrawRectangle(310, SCREEN_HEIGHT - 52, 660, 34, Fade(BLACK, 0.6f * alpha));
-        DrawText("WASD / Arrows: move    J / Space: ki blast    Hold K: charge ki    Q: quit",
-                 326, SCREEN_HEIGHT - 43, 16, Fade(RAYWHITE, alpha));
-    }
-}
-
-void Area::renderUI()
-{
-    renderHud();
-    renderMessages();
+    if (seconds > mGameState.cameraShake) mGameState.cameraShake = seconds;
 }
 
 /*
@@ -595,11 +588,17 @@ void Area::shutdown()
     mGameState.map = nullptr;
     delete mGroundMap;
     mGroundMap = nullptr;
+    delete mBoss;
+    mBoss = nullptr;
 
     deleteAll(mEnemies);
     deleteAll(mOrbs);
     deleteAll(mBlasts);
     deleteAll(mEnemyShots);
+    deleteAll(mBossShots);
+
+    mEffects.unload();
+    mLighting.unload();
 
     UnloadTexture(mHeartTexture);
     mHeartTexture = {};

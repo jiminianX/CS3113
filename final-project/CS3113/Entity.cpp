@@ -1,7 +1,7 @@
 /**
 * Author: Joseph Jiminian
-* Assignment: seven star rising
-* Date due: n/a, 2:00pm
+* Assignment: CS3113 final project
+* Date due: 12/7/2026
 * I pledge that I have completed this assignment without
 * collaborating with anyone else, in conformance with the
 * NYU School of Engineering Policies and Procedures on
@@ -294,7 +294,7 @@ void Entity::faceTowards(Vector2 point)
 {
     Vector2 offset = Vector2Subtract(point, mPosition);
 
-    if (fabsf(offset.x) > fabsf(offset.y)) mDirection = offset.x < 0.0f ? LEFT : RIGHT;
+    if (fabs(offset.x) > fabs(offset.y)) mDirection = offset.x < 0.0f ? LEFT : RIGHT;
     else                                   mDirection = offset.y < 0.0f ? UP   : DOWN;
 }
 
@@ -407,7 +407,7 @@ void Entity::render()
 
     // Blink while invincible.
     if (mInvincibleTimer > 0.0f &&
-        fmodf(mInvincibleTimer, BLINK_PERIOD * 2.0f) < BLINK_PERIOD) return;
+        (int) (mInvincibleTimer / BLINK_PERIOD) % 2 == 0) return;
 
     Rectangle textureArea;
 
@@ -441,7 +441,7 @@ void Entity::render()
         break;
     }
 
-    float bob = mBobHeight * sinf(mBobTimer * BOB_SPEED);
+    float bob = mBobHeight * sin(mBobTimer * BOB_SPEED);
 
     Rectangle destinationArea = {
         mPosition.x,

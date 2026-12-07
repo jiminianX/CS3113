@@ -1,7 +1,7 @@
 /**
 * Author: Joseph Jiminian
-* Assignment: seven star rising
-* Date due: n/a, 2:00pm
+* Assignment: CS3113 final project
+* Date due: 12/7/2026
 * I pledge that I have completed this assignment without
 * collaborating with anyone else, in conformance with the
 * NYU School of Engineering Policies and Procedures on
@@ -13,8 +13,8 @@
 
 #include "Scene.h"
 
-// The "To Be Continued" and "Game Over" screens. Both wait for ENTER and go
-// back to the menu.
+// The "Victory" and "Game Over" screens. Both wait for ENTER and go back to
+// the menu.
 class EndScreen : public Scene
 {
 private:

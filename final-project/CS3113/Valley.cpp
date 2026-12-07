@@ -1,7 +1,7 @@
 /**
 * Author: Joseph Jiminian
-* Assignment: Seven Star Rising (CS3113 final project)
-* Date due: 12/2026
+* Assignment: CS3113 final project
+* Date due: 12/7/2026
 * I pledge that I have completed this assignment without
 * collaborating with anyone else, in conformance with the
 * NYU School of Engineering Policies and Procedures on
@@ -95,15 +95,11 @@ static AreaConfig makeConfig()
 
     // Soldiers: { tile }, { patrol axis }
     config.soldiers = {
-        { { 27,  5 }, { 1, 0 } }, { { 16, 13 }, { 1, 0 } }, { { 27, 15 }, { 1, 0 } },
-        { { 10, 17 }, { 1, 0 } }, { {  6, 20 }, { 0, 1 } }, { { 13,  9 }, { 1, 0 } },
-        { { 31,  4 }, { 1, 0 } }, { { 24, 10 }, { 0, 1 } }, { { 30, 22 }, { 1, 0 } },
-        { { 15,  4 }, { 0, 1 } }, { {  9, 14 }, { 1, 0 } },
+        { { 27,  5 }, { 1, 0 } }, { { 16, 13 }, { 1, 0 } }, { { 10, 17 }, { 1, 0 } },
+        { {  6, 20 }, { 0, 1 } }, { { 24, 10 }, { 0, 1 } }, { { 30, 22 }, { 1, 0 } },
+        { { 15,  4 }, { 0, 1 } },
     };
-    config.scouts = {
-        { 10, 5 }, { 30, 8 }, { 28, 20 }, { 12, 21 }, { 24, 23 },
-        { 17, 7 }, { 25, 2 }, { 32, 17 }, {  7, 24 },
-    };
+    config.scouts = { { 10, 5 }, { 30, 8 }, { 28, 20 }, { 12, 21 }, { 25, 2 } };
     config.gunners   = {};
     config.orbs      = { { 18, 2 }, { 30, 2 }, { 2, 22 } };
     config.gateTiles = { { 33, 12 }, { 33, 13 } };

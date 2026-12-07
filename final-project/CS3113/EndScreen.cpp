@@ -1,7 +1,7 @@
 /**
 * Author: Joseph Jiminian
-* Assignment: seven star rising
-* Date due: n/a, 2:00pm
+* Assignment: CS3113 final project
+* Date due: 12/7/2026
 * I pledge that I have completed this assignment without
 * collaborating with anyone else, in conformance with the
 * NYU School of Engineering Policies and Procedures on
@@ -49,7 +49,7 @@ void EndScreen::renderUI()
     DrawText(mTitle,   200, 220, 72, mTitleColour);
     DrawText(mMessage, 200, 320, 24, RAYWHITE);
 
-    if (fmodf(mTime * BLINK_RATE, 1.0f) < 0.65f)
+    if ((int) (mTime * BLINK_RATE * 2.0f) % 2 == 0)
         DrawText("Press ENTER to return to the menu", 200, 420, 24, LIGHTGRAY);
 }
 

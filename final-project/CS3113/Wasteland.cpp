@@ -1,7 +1,7 @@
 /**
 * Author: Joseph Jiminian
-* Assignment: Seven Star Rising (CS3113 final project)
-* Date due: 12/2026
+* Assignment: CS3113 final project
+* Date due: 12/7/2026
 * I pledge that I have completed this assignment without
 * collaborating with anyone else, in conformance with the
 * NYU School of Engineering Policies and Procedures on
@@ -99,20 +99,18 @@ static AreaConfig makeConfig()
 
     // Soldiers: { tile }, { patrol axis }
     config.soldiers = {
-        { { 10, 12 }, { 1, 0 } }, { { 13, 6 }, { 0, 1 } }, { { 8, 16 }, { 1, 0 } },
-        { { 22, 8 }, { 1, 0 } }, { { 24, 15 }, { 1, 0 } }, { { 25, 23 }, { 1, 0 } },
-        { { 32, 24 }, { 1, 0 } }, { { 35, 11 }, { 0, 1 } }, { { 10, 23 }, { 0, 1 } },
-        { { 24, 18 }, { 1, 0 } },
+        { { 13, 6 }, { 0, 1 } }, { { 22, 8 }, { 1, 0 } }, { { 24, 15 }, { 1, 0 } },
+        { { 25, 23 }, { 1, 0 } }, { { 35, 11 }, { 0, 1 } }, { { 10, 23 }, { 0, 1 } },
     };
-    config.scouts    = { { 9, 2 }, { 14, 20 }, { 21, 4 }, { 27, 20 }, { 36, 17 }, { 33, 9 } };
+    config.scouts    = { { 9, 2 }, { 21, 4 }, { 27, 20 }, { 36, 17 } };
     config.gunners   = {
-        { 12, 21 }, { 12, 25 }, { 22, 6 }, { 17, 24 },  // rock pocket and south pass
-        { 25,  2 }, { 31, 15 }, { 37, 5 }, { 35, 23 },   // north pass, east corridor, gate
+        { 12, 21 }, { 22, 6 },  // rock pocket, north pass
+        { 37,  5 }, { 35, 23 }, // north-east orb, gate
     };
     config.orbs      = { { 6, 22 }, { 36, 2 } };
     config.gateTiles = { { 37, 21 }, { 37, 22 } };
     config.exitTiles = { { 38, 21 }, { 39, 21 }, { 38, 22 }, { 39, 22 } };
-    config.nextScene = WASTELAND_OUTRO;
+    config.nextScene = FORTRESS_INTRO;
     return config;
 }
 

@@ -1,7 +1,7 @@
 /**
 * Author: Joseph Jiminian
-* Assignment: seven star rising
-* Date due: n/a, 2:00pm
+* Assignment: CS3113 final project
+* Date due: 12/7/2026
 * I pledge that I have completed this assignment without
 * collaborating with anyone else, in conformance with the
 * NYU School of Engineering Policies and Procedures on
@@ -15,7 +15,7 @@
 
 enum Direction    { DOWN, UP, LEFT, RIGHT       }; // same order as the sprite sheet columns
 enum EntityStatus { ACTIVE, INACTIVE            };
-enum EntityType   { PLAYER, NPC, BLAST, ORB     };
+enum EntityType   { PLAYER, NPC, BLAST, ORB, BOSS }; // BOSS: moved by the Boss class, not the AI
 enum AIType       { WANDERER, FOLLOWER, SHOOTER            };
 enum AIState      { WALKING, IDLE, FOLLOWING, ATTACKING };
 

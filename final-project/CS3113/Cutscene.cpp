@@ -1,7 +1,7 @@
 /**
 * Author: Joseph Jiminian
-* Assignment: Seven Star Rising (CS3113 final project)
-* Date due: 12/2026
+* Assignment: CS3113 final project
+* Date due: 12/7/2026
 * I pledge that I have completed this assignment without
 * collaborating with anyone else, in conformance with the
 * NYU School of Engineering Policies and Procedures on
@@ -9,6 +9,7 @@
 **/
 
 #include "Cutscene.h"
+#include "Audio.h"
 
 // Where things sit inside the pack's 300x58 dialog box, in its own pixels.
 static constexpr Vector2 NAME_OFFSET     = {   6.0f,  1.0f };
@@ -36,15 +37,12 @@ void Cutscene::initialise()
     mBackdrop  = LoadTexture(mConfig.backdropTileset);
     mDialogBox = LoadTexture("assets/sprites/dialog_box.png");
 
-    // The pack's pixel font, loaded at the size it's drawn so it stays crisp.
-    mFont = LoadFontEx("assets/sprites/font.ttf", (int) FONT_SIZE, nullptr, 0);
-    SetTextureFilter(mFont.texture, TEXTURE_FILTER_POINT);
-
     for (const StageActor &actor : mConfig.actors)
         mActorTextures.push_back(LoadTexture(actor.texture));
 
+    // Each face is loaded once, however many lines use it (id 0 = not loaded yet).
     for (const DialogueLine &line : mConfig.lines)
-        if (mPortraits.find(line.portrait) == mPortraits.end())
+        if (mPortraits[line.portrait].id == 0)
             mPortraits[line.portrait] = LoadTexture(line.portrait);
 
     startLine(0);
@@ -66,10 +64,6 @@ std::vector<std::string> Cutscene::wrapText(const std::string &text) const
     std::vector<std::string> rows;
     std::string row, word;
 
-    auto fits = [this](const std::string &candidate) {
-        return measureRow(candidate) <= TEXT_WIDTH;
-    };
-
     for (size_t i = 0; i <= text.size(); i++)
     {
         bool isEnd = i == text.size();
@@ -79,8 +73,8 @@ std::vector<std::string> Cutscene::wrapText(const std::string &text) const
             continue;
         }
 
-        std::string candidate = row.empty() ? word : row + " " + word;
-        if (fits(candidate)) row = candidate;
+        std::string candidate = row == "" ? word : row + " " + word;
+        if (MeasureText(candidate.c_str(), FONT_SIZE) <= TEXT_WIDTH) row = candidate;
         else
         {
             rows.push_back(row);
@@ -89,47 +83,15 @@ std::vector<std::string> Cutscene::wrapText(const std::string &text) const
         word.clear();
     }
 
-    if (!row.empty()) rows.push_back(row);
+    if (row != "") rows.push_back(row);
     return rows;
 }
 
-// Width of a row of words, with WORD_GAP between them.
-float Cutscene::measureRow(const std::string &row) const
+// A point inside the dialog box, given in the box image's own pixels.
+static Vector2 boxPoint(Vector2 offset)
 {
-    float width = 0.0f;
-    size_t start = 0;
-
-    while (start <= row.size())
-    {
-        size_t end = row.find(' ', start);
-        if (end == std::string::npos) end = row.size();
-
-        std::string word = row.substr(start, end - start);
-        width += MeasureTextEx(mFont, word.c_str(), FONT_SIZE, LETTER_SPACING).x;
-        if (end < row.size()) width += WORD_GAP;
-
-        start = end + 1;
-    }
-
-    return width;
-}
-
-// Draws a row word by word so the gaps between words are easy to see.
-void Cutscene::drawRow(const std::string &row, Vector2 position, Color colour) const
-{
-    size_t start = 0;
-
-    while (start <= row.size())
-    {
-        size_t end = row.find(' ', start);
-        if (end == std::string::npos) end = row.size();
-
-        std::string word = row.substr(start, end - start);
-        DrawTextEx(mFont, word.c_str(), position, FONT_SIZE, LETTER_SPACING, colour);
-        position.x += MeasureTextEx(mFont, word.c_str(), FONT_SIZE, LETTER_SPACING).x + WORD_GAP;
-
-        start = end + 1;
-    }
+    return { Cutscene::BOX_X + offset.x * Cutscene::BOX_SCALE,
+             Cutscene::BOX_Y + offset.y * Cutscene::BOX_SCALE };
 }
 
 void Cutscene::processInput()
@@ -143,9 +105,13 @@ void Cutscene::processInput()
     if (!IsKeyPressed(KEY_ENTER) && !IsKeyPressed(KEY_SPACE)) return;
 
     // First press finishes the line; the next one moves on.
-    if (!isLineFinished())                         mCharsShown = (float) mLineLength;
-    else if (mLineIndex + 1 < mConfig.lines.size()) startLine(mLineIndex + 1);
-    else                                            mGameState.nextSceneID = mConfig.nextScene;
+    if (!isLineFinished()) mCharsShown = (float) mLineLength;
+    else if (mLineIndex + 1 < mConfig.lines.size())
+    {
+        startLine(mLineIndex + 1);
+        playSound(SFX_TEXT);
+    }
+    else mGameState.nextSceneID = mConfig.nextScene;
 }
 
 void Cutscene::update(float deltaTime)
@@ -173,8 +139,7 @@ void Cutscene::renderStage()
             DrawTexturePro(mBackdrop, tileArea, { x, y, TILE_SIZE, TILE_SIZE },
                            { 0.0f, 0.0f }, 0.0f, WHITE);
 
-    DrawRectangleGradientV(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT,
-                           Fade(BLACK, 0.65f), Fade(BLACK, 0.25f));
+    DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(BLACK, 0.45f));
 
     const char *speaker = mConfig.lines[mLineIndex].speaker;
 
@@ -184,15 +149,15 @@ void Cutscene::renderStage()
         Texture2D        &texture = mActorTextures[i];
 
         bool  isTalking = std::string(actor.name) == speaker;
-        float bob       = isTalking ? TALK_BOB_HEIGHT * fabsf(sinf(mTime * 8.0f)) : 0.0f;
+        float bob       = isTalking ? TALK_BOB_HEIGHT * fabs(sin(mTime * 8.0f)) : 0.0f;
+        float size      = actor.size > 0.0f ? actor.size : ACTOR_SIZE;
 
-        DrawEllipse((int) actor.position.x, (int) (actor.position.y + ACTOR_SIZE * 0.42f),
-                    ACTOR_SIZE * 0.3f, ACTOR_SIZE * 0.08f, Fade(BLACK, 0.4f));
+        Rectangle frame = getUVRectangle(&texture, actor.facing, actor.rows, actor.columns);
+        float     width = size * fabs(frame.width) / fabs(frame.height);
 
-        // Row 0 of the sheet: one standing frame per direction.
-        DrawTexturePro(texture, getUVRectangle(&texture, actor.facing, 7, 4),
-                       { actor.position.x, actor.position.y - bob, ACTOR_SIZE, ACTOR_SIZE },
-                       { ACTOR_SIZE / 2.0f, ACTOR_SIZE / 2.0f }, 0.0f,
+        DrawTexturePro(texture, frame,
+                       { actor.position.x, actor.position.y - bob, width, size },
+                       { width / 2.0f, size / 2.0f }, 0.0f,
                        isTalking ? WHITE : LIGHTGRAY);
     }
 }
@@ -201,17 +166,14 @@ void Cutscene::renderDialogueBox()
 {
     const DialogueLine &line = mConfig.lines[mLineIndex];
 
-    auto boxPoint = [](Vector2 offset) {
-        return Vector2{ BOX_X + offset.x * BOX_SCALE, BOX_Y + offset.y * BOX_SCALE };
-    };
-
     DrawTexturePro(mDialogBox,
                    { 0.0f, 0.0f, (float) mDialogBox.width, (float) mDialogBox.height },
                    { BOX_X, BOX_Y, mDialogBox.width * BOX_SCALE, mDialogBox.height * BOX_SCALE },
                    { 0.0f, 0.0f }, 0.0f, WHITE);
 
     // Speaker's name on the tab, portrait in the slot.
-    drawRow(line.speaker, boxPoint(NAME_OFFSET), RAYWHITE);
+    Vector2 nameAt = boxPoint(NAME_OFFSET);
+    DrawText(line.speaker, (int) nameAt.x, (int) nameAt.y, FONT_SIZE, RAYWHITE);
 
     Texture2D &portrait   = mPortraits[line.portrait];
     Vector2    portraitAt = boxPoint(PORTRAIT_OFFSET);
@@ -226,16 +188,16 @@ void Cutscene::renderDialogueBox()
     for (size_t i = 0; i < mWrappedLine.size() && charsLeft > 0; i++)
     {
         std::string visible = mWrappedLine[i].substr(0, charsLeft);
-        drawRow(visible, { textAt.x, textAt.y + i * LINE_HEIGHT }, TEXT_COLOUR);
+        DrawText(visible.c_str(), (int) textAt.x, (int) (textAt.y + i * LINE_HEIGHT),
+                 FONT_SIZE, TEXT_COLOUR);
         charsLeft -= (int) mWrappedLine[i].size();
     }
 
     // Blinking arrow once the line is done.
-    if (isLineFinished() && fmodf(mTime * BLINK_RATE, 1.0f) < 0.6f)
+    if (isLineFinished() && (int) (mTime * BLINK_RATE * 2.0f) % 2 == 0)
     {
         Vector2 arrow = boxPoint(ARROW_OFFSET);
-        DrawTriangle({ arrow.x - 14.0f, arrow.y - 10.0f }, { arrow.x - 14.0f, arrow.y + 10.0f },
-                     { arrow.x, arrow.y }, TEXT_COLOUR);
+        DrawText(">", (int) arrow.x - 16, (int) arrow.y - 14, FONT_SIZE, TEXT_COLOUR);
     }
 }
 
@@ -253,8 +215,6 @@ void Cutscene::shutdown()
     mBackdrop = {};
     UnloadTexture(mDialogBox);
     mDialogBox = {};
-    UnloadFont(mFont);
-    mFont = {};
 
     for (Texture2D &texture : mActorTextures) UnloadTexture(texture);
     mActorTextures.clear();
